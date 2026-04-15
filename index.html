@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Love OS v16.3</title>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    <style>
+        :root { --p: #ff758c; --b: #70a1ff; --bg: #f8f9fa; --q: #ff9f43; --s: #1dd1a1; --admin: #6c5ce7; --theme: #333; }
+        body { font-family: -apple-system, sans-serif; background: var(--bg); margin: 0; padding: 15px 15px 100px 15px; display: flex; flex-direction: column; align-items: center; min-height: 100vh; transition: background 0.5s ease; -webkit-tap-highlight-color: transparent; }
+        body.mode-q { background: #fffcf2; --theme: var(--q); }
+        body.mode-s { background: #f0fff6; --theme: var(--s); }
+        body.mode-n { background: #f6f4ff; --theme: var(--admin); }
+
+        #live-clock { font-size: 11px; color: #bbb; margin-bottom: 12px; font-weight: bold; }
+        .header-wallet { display: flex; gap: 10px; width: 100%; max-width: 440px; margin-bottom: 20px; }
+        .w-box { flex: 1; background: white; border-radius: 24px; padding: 18px 5px; text-align: center; border: 3px solid transparent; box-shadow: 0 8px 20px rgba(0,0,0,0.04); transition: 0.3s; }
+        .active-user-bf { border-color: var(--b) !important; transform: scale(1.02); }
+        .active-user-gf { border-color: var(--p) !important; transform: scale(1.02); }
+
+        .tabs { display: flex; background: rgba(0,0,0,0.06); border-radius: 50px; padding: 5px; margin-bottom: 20px; width: 100%; max-width: 440px; backdrop-filter: blur(5px); }
+        .tab { flex: 1; text-align: center; padding: 12px 0; cursor: pointer; border-radius: 50px; font-size: 14px; font-weight: 800; color: #888; transition: 0.3s; }
+        .tab.active { background: #333; color: white; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+
+        #input-area { width: 100%; max-width: 440px; border-radius: 28px; padding: 20px; box-sizing: border-box; background: white; margin-bottom: 15px; border: 2px solid transparent; box-shadow: 0 10px 30px rgba(0,0,0,0.05); }
+        .mode-q #input-area { border-color: var(--q); }
+        .mode-s #input-area { border-color: var(--s); }
+
+        input { width: 100%; padding: 15px; margin: 8px 0; border-radius: 16px; border: 1px solid #eee; box-sizing: border-box; font-size: 16px; background: #fafafa; outline: none; }
+        button { border: none; border-radius: 18px; font-weight: 800; cursor: pointer; transition: 0.2s; }
+        .btn-pub { width: 100%; padding: 18px; color: white; background: var(--theme); margin-top: 10px; font-size: 16px; }
+        
+        .item-card { background: white; border-radius: 26px; padding: 20px; margin-bottom: 12px; width: 100%; max-width: 440px; box-sizing: border-box; display: flex; transition: 0.4s cubic-bezier(0.23, 1, 0.32, 1); box-shadow: 0 5px 15px rgba(0,0,0,0.03); opacity: 0; transform: translateY(10px); }
+        .show-card { opacity: 1; transform: translateY(0); }
+        .q-style { border-left: 10px solid var(--q); align-items: center; justify-content: space-between; }
+        .s-style { border-bottom: 8px solid var(--s); flex-direction: column; align-items: center; text-align: center; }
+
+        .progress-circle-container { position: relative; width: 50px; height: 50px; margin-right: 12px; flex-shrink: 0; }
+        .progress-circle-svg { transform: rotate(-90deg); width: 50px; height: 50px; }
+        .circle-bg { fill: none; stroke: #f2f2f2; stroke-width: 5; }
+        .circle-fill { fill: none; stroke-width: 5; stroke-linecap: round; transition: 1s ease; }
+        .progress-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 10px; font-weight: 900; }
+
+        .logout-btn { position: fixed; bottom: 25px; right: 20px; background: white; width: 55px; height: 55px; border-radius: 50%; box-shadow: 0 10px 25px rgba(0,0,0,0.1); display: flex; align-items: center; justify-content: center; z-index: 100; font-size: 22px; border: 1px solid #eee; }
+    </style>
+</head>
+<body class="mode-q">
+
+    <div id="live-clock">⏱️ LOVE OS SYNCING...</div>
+
+    <div id="login-screen" style="display:none; width: 100%; max-width: 440px; text-align: center; padding-top: 40px;">
+        <h2 style="letter-spacing: 3px;">LOVE OS <small style="color:var(--admin)">V16.3</small></h2>
+        <div class="w-box" style="margin-bottom:20px; background:white; padding:30px;">
+            <button onclick="preLogin('bf')" style="background:var(--b); color:white; padding:20px; width:100%; margin-bottom:12px; font-size:18px;">🛡️ 男友登入</button>
+            <button onclick="preLogin('gf')" style="background:var(--p); color:white; padding:20px; width:100%; margin-bottom:12px; font-size:18px;">👸 女友登入</button>
+            <button onclick="preLogin('admin')" style="background:var(--admin); color:white; padding:20px; width:100%; font-size:18px;">⚙️ 管理員模式</button>
+            <div id="pw-area" style="display:none; margin-top:25px; border-top:1px solid #eee; padding-top:20px;">
+                <div id="single-pw-box"><input type="password" id="pwInput" placeholder="輸入金鑰" inputmode="numeric"></div>
+                <div id="admin-pw-box" style="display:none;"><input type="password" id="pwBf" placeholder="男友金鑰" inputmode="numeric" style="margin-bottom:5px;"><input type="password" id="pwGf" placeholder="女友金鑰" inputmode="numeric"></div>
+                <button onclick="authLogin()" style="background:#333; color:white; width:100%; padding:18px; margin-top:10px;">啟動系統</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="main-content" style="display:none; width: 100%; max-width: 440px;">
+        <div class="header-wallet">
+            <div id="box-bf" class="w-box" onclick="renameUser('bf')"><b id="name-bf">男友</b><span id="g-bf">0 ❤️</span></div>
+            <div id="box-gf" class="w-box" onclick="renameUser('gf')"><b id="name-gf">女友</b><span id="g-gf">0 ❤️</span></div>
+        </div>
+
+        <div class="tabs">
+            <div id="t-q" class="tab active" onclick="setTab('q')">🛡️ 挑戰</div>
+            <div id="t-n" class="tab" onclick="setTab('n')">⚖️ 審核</div>
+            <div id="t-s" class="tab" onclick="setTab('s')">🎁 商店</div>
+            <div id="t-config" class="tab" onclick="setTab('config')">⚙️</div>
+        </div>
+
+        <div id="input-area">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <span id="limit-hint" style="font-size:12px; font-weight:bold; color:var(--q); opacity:0.8;">獎勵上限：載入中...</span>
+            </div>
+            <input id="in-title" placeholder="輸入內容...">
+            <div style="display: flex; gap: 10px;">
+                <input id="in-amt" type="number" placeholder="點數">
+                <input id="in-limit" type="number" placeholder="次數" value="1">
+            </div>
+            <button id="btn-pub" class="btn-pub" onclick="doPublish()">發佈到空間</button>
+        </div>
+
+        <div id="config-area" style="display:none; width: 100%;">
+            <div class="w-box" style="text-align:left; background:white; padding:25px; margin-bottom:15px;">
+                <h4 style="margin:0 0 15px 0">⚙️ 個人設定</h4>
+                <input type="password" id="new-pw" placeholder="更改金鑰 (數字)">
+                <button class="btn-pub" onclick="updatePw()" style="background:#333;">更新金鑰儲存</button>
+            </div>
+            
+            <div id="admin-config-area" class="w-box" style="display:none; text-align:left; background:white; padding:25px; border-top:5px solid var(--admin);">
+                <h4 style="margin:0 0 10px 0; color:var(--admin);">⚖️ 宏觀調控 (管理員)</h4>
+                <small style="color:#888;">設定男女雙方發佈任務的最高獎勵上限：</small>
+                <div style="display:flex; gap:10px; margin-top:10px;">
+                    <input type="number" id="set-max-reward" placeholder="獎勵上限值">
+                    <button onclick="updateMaxReward()" style="background:var(--admin); color:white; padding:0 20px; border-radius:16px;">設定</button>
+                </div>
+                <div id="current-max-reward" style="margin-top:8px; font-size:12px; color:var(--admin); font-weight:bold;">當前上限：載入中...</div>
+            </div>
+        </div>
+
+        <div id="list"></div>
+        <div class="logout-btn" onclick="doLogout()">🚪</div>
+    </div>
+
+<script>
+    const firebaseConfig = { apiKey: "AIzaSyCokGkkeYT889keg-jCPIMJyU5c4LSgUvo", projectId: "game-e1203" };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    let userRole = localStorage.getItem('role_v16_3') || "";
+    let loginRole = "", activeTab = 'q', unsub = null;
+    let currentMaxReward = 1000;
+    const $ = id => document.getElementById(id);
+    const today = () => new Date().toLocaleDateString();
+
+    function updateClock() {
+        const d = new Date();
+        $('live-clock').innerText = "⏱️ " + d.toLocaleDateString() + " " + d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+    }
+    setInterval(updateClock, 1000);
+
+    // --- Auth Logic ---
+    function preLogin(r) { loginRole = r; $('pw-area').style.display='block'; $('admin-pw-box').style.display=r==='admin'?'block':'none'; $('single-pw-box').style.display=r==='admin'?'none':'block'; }
+    async function authLogin() {
+        const pws = (await db.collection("global").doc("passwords").get()).data() || {bf:"1234", gf:"5678"};
+        if(loginRole==='admin'){ if($('pwBf').value===pws.bf && $('pwGf').value===pws.gf) userRole='admin'; else return alert("認證失敗"); }
+        else { if($('pwInput').value===pws[loginRole]) userRole=loginRole; else return alert("金鑰錯誤"); }
+        localStorage.setItem('role_v16_3', userRole); location.reload();
+    }
+    function doLogout() { if(confirm("確定登出？")) { localStorage.removeItem('role_v16_3'); location.reload(); } }
+
+    // --- UI Logic ---
+    function setTab(t) {
+        activeTab = t; document.body.className = `mode-${t}`;
+        document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+        $(`t-${t}`).classList.add('active');
+        $('input-area').style.display = (t==='q' || t==='s') ? 'block' : 'none';
+        
+        // 即時監聽上限值
+        db.collection("global").doc("config").onSnapshot(doc => {
+            currentMaxReward = doc.data()?.maxReward || 1000;
+            const hintEl = $('limit-hint');
+            if (userRole === 'admin') {
+                hintEl.innerText = "✨ 管理員模式：不受上限限制";
+                hintEl.style.color = "var(--admin)";
+            } else if (activeTab === 's') {
+                hintEl.innerText = "💎 商店願望：無點數上限";
+                hintEl.style.color = "var(--s)";
+            } else {
+                hintEl.innerText = `獎勵上限：${currentMaxReward} ❤️`;
+                hintEl.style.color = "var(--q)";
+            }
+            if (activeTab === 'config' && userRole === 'admin') {
+                $('current-max-reward').innerText = `當前上限：${currentMaxReward} ❤️`;
+                $('set-max-reward').value = currentMaxReward;
+            }
+        });
+
+        if (t === 'config') {
+            $('config-area').style.display = 'block';
+            if (userRole === 'admin') $('admin-config-area').style.display = 'block';
+        } else {
+            $('config-area').style.display = 'none';
+        }
+
+        if(t==='q'){ $('in-title').placeholder="發佈挑戰任務..."; $('in-limit').style.display=userRole==='admin'?'block':'none'; }
+        if(t==='s'){ $('in-title').placeholder="上架願望商品..."; $('in-limit').style.display='none'; }
+        render();
+    }
+
+    // --- Core Action ---
+    async function doPublish() {
+        const title = $('in-title').value, amt = parseInt($('in-amt').value);
+        if(!title || isNaN(amt) || amt <= 0) return alert("請輸入有效內容與點數");
+
+        // 僅「挑戰」頁面且非管理員時檢查上限
+        if (activeTab === 'q' && userRole !== 'admin' && amt > currentMaxReward) {
+            return alert(`⚠️ 超過上限！任務獎勵最高只能設定 ${currentMaxReward} ❤️`);
+        }
+
+        const type = activeTab === 'q' ? 'quest' : 'shop';
+        const limit = (userRole === 'admin' && activeTab === 'q') ? (parseInt($('in-limit').value) || 1) : 1;
+        
+        await db.collection("data").add({ title, amt, limit, sender: userRole, type, status: 'active', counts: {}, createdAt: Date.now() });
+        $('in-title').value = ""; $('in-amt').value = "";
+        alert("發佈成功！");
+    }
+
+    async function doReport(id) {
+        const d = (await db.collection("data").doc(id).get()).data(), n = (await db.collection("global").doc("names").get()).data() || {};
+        await db.collection("data").add({ title: d.title, amt: d.amt, parentQuestId: id, worker: userRole, workerName: n[userRole]||userRole, sender: d.sender, to: d.sender, status: 'pending', type: 'record', createdAt: Date.now(), approvedBf: (userRole === 'bf'), approvedGf: (userRole === 'gf') });
+        setTab('n');
+    }
+
+    async function doApprove(rid) {
+        const ref = db.collection("data").doc(rid), d = (await ref.get()).data();
+        const update = userRole === 'bf' ? { approvedBf: true } : { approvedGf: true };
+        await ref.update(update);
+        const updatedDoc = (await ref.get()).data();
+        if (updatedDoc.approvedBf && updatedDoc.approvedGf) doFinish(rid, d.amt, d.worker, d.type, d.parentQuestId);
+    }
+
+    async function doApply(id, owner) {
+        const n = (await db.collection("global").doc("names").get()).data() || {};
+        await db.collection("data").doc(id).update({ status: 'pending', worker: userRole, workerName: n[userRole]||userRole, to: owner });
+        setTab('n');
+    }
+
+    async function doFinish(rid, amt, wkr, type, pid) {
+        const wRef = db.collection("global").doc("wallets"), wd = (await wRef.get()).data() || {bf:0, gf:0};
+        if(type === 'record') {
+            await wRef.update({[wkr]: (wd[wkr]||0) + amt});
+            if(pid) {
+                const pRef = db.collection("data").doc(pid), pDoc = await pRef.get();
+                if(pDoc.exists && pDoc.data().sender === 'admin') {
+                    const c = pDoc.data().counts || {}; c[today()] = (c[today()] || 0) + 1;
+                    await pRef.update({ counts: c });
+                } else await pRef.delete();
+            }
+        } else {
+            if(wd[wkr] < amt) return alert("對象點數不足！");
+            await wRef.update({[wkr]: wd[wkr] - amt});
+        }
+        await db.collection("data").doc(rid).delete();
+    }
+
+    // --- Admin Action ---
+    async function updateMaxReward() {
+        const val = parseInt($('set-max-reward').value);
+        if (isNaN(val) || val <= 0) return;
+        await db.collection("global").doc("config").set({ maxReward: val }, { merge: true });
+        alert("獎勵上限已更新！");
+    }
+
+    function render() {
+        if(unsub) unsub();
+        const listEl = $('list');
+        let q = db.collection("data");
+        if(activeTab === 'q') q = q.where("type", "==", "quest").where("status", "==", "active");
+        else if(activeTab === 's') q = q.where("type", "==", "shop").where("status", "==", "active");
+        else if(activeTab === 'n') q = q.where("status", "==", "pending");
+
+        unsub = q.onSnapshot(snap => {
+            listEl.innerHTML = "";
+            let docs = []; snap.forEach(d => docs.push({id: d.id, ...d.data()}));
+            docs.sort((a,b) => b.createdAt - a.createdAt);
+            docs.forEach(d => {
+                const div = document.createElement('div');
+                div.className = 'item-card show-card';
+                const isOwner = (d.sender === userRole);
+                if(activeTab === 'q') {
+                    div.classList.add('q-style');
+                    const count = (d.counts && d.counts[today()]) || 0, limit = d.limit || 1, percent = Math.min((count/limit)*100, 100);
+                    const circ = 2 * Math.PI * 22, offset = circ - (percent/100) * circ;
+                    div.innerHTML = `<div style="display:flex; align-items:center;">${d.sender === 'admin' ? `<div class="progress-circle-container"><svg class="progress-circle-svg" viewBox="0 0 50 50"><circle class="circle-bg" cx="25" cy="25" r="22"></circle><circle class="circle-fill" cx="25" cy="25" r="22" style="stroke-dasharray:${circ}; stroke-dashoffset:${offset}; stroke:${percent>=100?'var(--s)':'var(--q)'}"></circle></svg><div class="progress-text">${count}/${limit}</div></div>` : `<div style="width:8px; height:35px; background:var(--q); margin-right:12px; border-radius:10px;"></div>`}<div><b>${d.title}</b><br><small style="color:var(--q);font-weight:900">+ ${d.amt} ❤️ ${isOwner?'(我的)':''}</small></div></div><div style="display:flex; gap:8px;">${(d.sender === 'admin' || !isOwner) && count < limit ? `<button class="btn-action" style="background:var(--q);padding:10px 15px;color:white" onclick="doReport('${d.id}')">回報</button>` : ''}${count >= limit ? '✅' : ''}${(userRole==='admin'||isOwner)?`<button class="btn-action" style="background:#f5f5f5;color:#ccc;padding:10px 15px;" onclick="doDelete('${d.id}')">✕</button>`:''}</div>`;
+                } else if(activeTab === 's') {
+                    div.classList.add('s-style');
+                    div.innerHTML = `<div style="font-size:35px;margin-bottom:10px">🎁</div><b>${d.title}</b><div style="color:var(--s);font-weight:900;margin:12px 0;font-size:18px;">消耗 ${d.amt} ❤️ ${isOwner?'(我的)':'' }</div><div style="display:flex; gap:10px; width:100%;">${(!isOwner) ? `<button class="btn-action" style="background:var(--s);color:white;flex:1;padding:15px" onclick="doApply('${d.id}','${d.sender}')">申請兌換</button>` : ''}${(userRole==='admin'||isOwner)?`<button class="btn-action" style="background:#f5f5f5;color:#ccc;width:50px" onclick="doDelete('${d.id}')">✕</button>`:''}</div>`;
+                } else if(activeTab === 'n') {
+                    div.classList.add('q-style');
+                    const isQuest = (d.type === 'record');
+                    div.style.borderLeft = isQuest ? "10px solid var(--q)" : "10px solid var(--p)";
+                    div.style.background = isQuest ? "#fffdfa" : "#fffafb";
+                    let actionHtml = "";
+                    if (d.sender === 'admin') {
+                        const need = (userRole === 'bf' && !d.approvedBf) || (userRole === 'gf' && !d.approvedGf);
+                        if (userRole === 'admin') actionHtml = `<button class="btn-action" style="background:var(--admin);color:white;padding:10px 15px;" onclick="doFinish('${d.id}',${d.amt},'${d.worker}','${d.type}','${d.parentQuestId}')">結算</button>`;
+                        else if (need) actionHtml = `<button class="btn-action" style="background:${isQuest?'var(--q)':'var(--p)'};color:white;padding:10px 15px;" onclick="doApprove('${d.id}')">確認</button>`;
+                        else actionHtml = `<small style="color:#bbb">等待確認...</small>`;
+                    } else {
+                        actionHtml = (d.to === userRole || userRole === 'admin') ? `<button class="btn-action" style="background:${isQuest?'var(--q)':'var(--p)'};color:white;padding:10px 15px;" onclick="doFinish('${d.id}',${d.amt},'${d.worker}','${d.type}','${d.parentQuestId}')">核准</button>` : `<small style="color:#bbb">等待對象...</small>`;
+                    }
+                    const badge = isQuest ? `<span style="background:var(--q);color:white;padding:2px 8px;border-radius:10px;font-size:10px;">🏆 任務</span>` : `<span style="background:var(--p);color:white;padding:2px 8px;border-radius:10px;font-size:10px;">🎁 商店</span>`;
+                    div.innerHTML = `<div style="flex:1">${badge}<br><b>${d.title}</b><br><small style="color:${isQuest?'var(--q)':'var(--p)'};font-weight:bold;">${isQuest?'+':'-'} ${d.amt} ❤️</small> <span style="font-size:11px;color:#999">(${d.workerName})</span></div>${actionHtml}`;
+                }
+                listEl.appendChild(div);
+            });
+        });
+    }
+
+    async function doDelete(id) { if(confirm("確定刪除？")) await db.collection("data").doc(id).delete(); }
+    async function updatePw() { const np=$('new-pw').value; if(np) { await db.collection("global").doc("passwords").set({[userRole]:np},{merge:true}); alert("已保存"); } }
+    async function renameUser(role) { if(userRole===role||userRole==='admin') { const n=prompt("稱呼:"); if(n) await db.collection("global").doc("names").set({[role]:n},{merge:true}); } }
+
+    window.onload = () => {
+        updateClock();
+        if(!userRole) { $('login-screen').style.display='block'; return; }
+        $('main-content').style.display='block'; $('box-'+userRole)?.classList.add('active-user-'+userRole);
+        db.collection("global").doc("names").onSnapshot(d => { const n=d.data()||{bf:"男友",gf:"女友"}; $('name-bf').innerText=n.bf; $('name-gf').innerText=n.gf; });
+        db.collection("global").doc("wallets").onSnapshot(d => { const w=d.data()||{bf:0,gf:0}; $('g-bf').innerText=(w.bf||0)+" ❤️"; $('g-gf').innerText=(w.gf||0)+" ❤️"; });
+        setTab('q');
+    };
+</script>
+</body>
+</html>
